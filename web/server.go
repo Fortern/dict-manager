@@ -3,6 +3,7 @@ package web
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,9 @@ import (
 	"dict-manager/dictionary"
 )
 
+//go:embed static
+var assets embed.FS
+
 // Catalog is the part of the dictionary domain consumed by the HTTP server.
 type Catalog interface {
 	List(context.Context, dictionary.Name, []int) ([]dictionary.Entry, error)
@@ -23,7 +27,7 @@ type Catalog interface {
 	Export(context.Context, dictionary.Name) (dictionary.Export, error)
 }
 
-// Server serves the dictionary HTTP API.
+// Server serves the dictionary page and HTTP API.
 type Server struct {
 	catalog Catalog
 	logger  *slog.Logger
@@ -40,6 +44,10 @@ func New(catalog Catalog, logger *slog.Logger) *Server {
 // Handler returns the complete dictionary HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "static/index.html")
+	})
+	mux.Handle("GET /static/", http.FileServerFS(assets))
 	mux.HandleFunc("GET /dicts/ping", s.ping)
 	mux.HandleFunc("GET /dicts/dict/{dict_name}", s.listEntries)
 	mux.HandleFunc("POST /dicts/dict/{dict_name}", s.upsertEntries)
@@ -58,13 +66,17 @@ func (s *Server) listEntries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	category, err := strconv.Atoi(r.URL.Query().Get("category"))
-	if err != nil {
-		s.writeError(w, http.StatusBadRequest, err)
-		return
+	var categories []int
+	if query := r.URL.Query(); query.Has("category") {
+		category, err := strconv.Atoi(query.Get("category"))
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		categories = []int{category}
 	}
 
-	entries, err := s.catalog.List(r.Context(), name, []int{category})
+	entries, err := s.catalog.List(r.Context(), name, categories)
 	if err != nil {
 		s.internalError(w, err)
 		return

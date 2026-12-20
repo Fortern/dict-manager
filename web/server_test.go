@@ -48,6 +48,30 @@ func performRequest(handler http.Handler, method, target, body string) *httptest
 	return response
 }
 
+func TestStaticPage(t *testing.T) {
+	handler := web.New(nil, nil).Handler()
+	for _, test := range []struct {
+		path, mediaType string
+	}{
+		{"/", "text/html"},
+		{"/static/app.js", "text/javascript"},
+		{"/static/style.css", "text/css"},
+		{"/static/book.svg", "image/svg+xml"},
+		{"/static/empty.svg", "image/svg+xml"},
+	} {
+		t.Run(test.path, func(t *testing.T) {
+			response := performRequest(handler, http.MethodGet, test.path, "")
+			if response.Code != http.StatusOK || response.Body.Len() == 0 {
+				t.Fatalf("status = %d, body length = %d", response.Code, response.Body.Len())
+			}
+			got, _, err := mime.ParseMediaType(response.Header().Get("Content-Type"))
+			if err != nil || got != test.mediaType {
+				t.Errorf("content type = %q, want %q (error: %v)", got, test.mediaType, err)
+			}
+		})
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	handler := newTestHandler(t)
 
@@ -62,6 +86,8 @@ func TestRoutes(t *testing.T) {
 		{name: "categories", method: http.MethodGet, target: "/dicts/category", wantStatus: http.StatusOK, wantBody: `"Development"`},
 		{name: "invalid dictionary", method: http.MethodGet, target: "/dicts/dict/unknown?category=1", wantStatus: http.StatusBadRequest, wantBody: `"error"`},
 		{name: "invalid category", method: http.MethodGet, target: "/dicts/dict/en_words?category=abc", wantStatus: http.StatusBadRequest, wantBody: `"error"`},
+		{name: "empty category", method: http.MethodGet, target: "/dicts/dict/en_words?category=", wantStatus: http.StatusBadRequest, wantBody: `"error"`},
+		{name: "unknown route", method: http.MethodGet, target: "/dicts/unknown", wantStatus: http.StatusNotFound, wantBody: "404"},
 		{name: "method not allowed", method: http.MethodPut, target: "/dicts/category", wantStatus: http.StatusMethodNotAllowed, wantBody: "Method Not Allowed"},
 	}
 
@@ -75,6 +101,38 @@ func TestRoutes(t *testing.T) {
 				t.Errorf("body %q does not contain %q", response.Body.String(), test.wantBody)
 			}
 		})
+	}
+}
+
+func TestListCategoriesFilter(t *testing.T) {
+	handler := newTestHandler(t)
+	const path = "/dicts/dict/en_words"
+	add := performRequest(handler, http.MethodPost, path, `[
+		{"word":"Spigot","reading":"Spigot","category":8},
+		{"word":"Golang","reading":"Golang","category":4}
+	]`)
+	if add.Code != http.StatusOK {
+		t.Fatalf("add status = %d; body = %s", add.Code, add.Body.String())
+	}
+	for _, test := range []struct {
+		query string
+		want  int
+	}{
+		{"", 2},
+		{"?category=8", 1},
+		{"?category=1", 0},
+	} {
+		response := performRequest(handler, http.MethodGet, path+test.query, "")
+		var entries []dictionary.Entry
+		if err := json.NewDecoder(response.Body).Decode(&entries); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || len(entries) != test.want {
+			t.Fatalf("GET %s: status = %d, entries = %v, want %d", path+test.query, response.Code, entries, test.want)
+		}
+		if test.query == "?category=8" && entries[0].Word != "Spigot" {
+			t.Errorf("unexpected category 8 entry: %+v", entries[0])
+		}
 	}
 }
 

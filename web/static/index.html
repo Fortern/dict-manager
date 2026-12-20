@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人词典</title>
+  <link rel="icon" href="/static/book.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body data-dict="cn_words">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-9 6h6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M20 10a8.2 8.2 0 0 0-15.5-1M4 14a8.2 8.2 0 0 0 15.5 1"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6"/></symbol>
+    <symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+
+  <main>
+    <header>
+      <h1><img src="/static/book.svg" alt="" width="40" height="40">个人词典</h1>
+      <a class="button" id="export" href="/dicts/export/cn_words" title="导出当前词典的全部词条">
+        <svg aria-hidden="true"><use href="#download"/></svg><span>导出<span class="wide">词典</span></span>
+      </a>
+      <button class="primary" id="add" disabled>
+        <svg aria-hidden="true"><use href="#plus"/></svg><span>新增<span class="wide">词条</span></span>
+      </button>
+    </header>
+
+    <nav aria-label="切换词典">
+      <button data-name="cn_words" aria-pressed="true"><b aria-hidden="true">文</b>中文词</button>
+      <button data-name="en_words" aria-pressed="false"><b aria-hidden="true">Aa</b>英文词</button>
+      <button data-name="phrases" aria-pressed="false"><svg aria-hidden="true"><use href="#bolt"/></svg>快捷短语</button>
+    </nav>
+
+    <section class="panel" aria-label="词条列表">
+      <div class="toolbar">
+        <label class="search">
+          <svg aria-hidden="true"><use href="#magnifier"/></svg>
+          <input id="search" type="search" aria-label="搜索词条或编码" placeholder="搜索词条或拼音" autocomplete="off">
+        </label>
+        <label class="filter">
+          <svg aria-hidden="true"><use href="#filter"/></svg>
+          <select id="category" aria-label="按分类筛选"><option value="">全部分类</option></select>
+          <svg class="chevron" aria-hidden="true"><use href="#chevron"/></svg>
+        </label>
+        <span id="count" role="status"></span>
+        <button id="reload" class="icon" aria-label="刷新词典" title="刷新词典">
+          <svg aria-hidden="true"><use href="#refresh"/></svg>
+        </button>
+      </div>
+      <table aria-label="词条">
+        <thead>
+          <tr>
+            <th id="word-heading">词条</th>
+            <th id="code-heading">拼音</th>
+            <th class="weight">权重</th>
+            <th>分类</th>
+            <th aria-sort="descending">更新时间<svg aria-hidden="true"><use href="#down"/></svg></th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="entries"></tbody>
+      </table>
+      <button id="more" class="link" hidden>显示更多词条</button>
+      <div id="empty">
+        <img src="/static/empty.svg" width="208" height="152" alt="">
+        <h2 id="status" role="status">正在加载词条…</h2>
+        <button class="link" id="empty-action" hidden></button>
+      </div>
+    </section>
+  </main>
+
+  <template id="row">
+    <tr>
+      <td class="word"></td>
+      <td class="code"></td>
+      <td class="weight"></td>
+      <td class="category"><span></span></td>
+      <td class="date"><time></time></td>
+      <td class="actions">
+        <button class="icon edit" title="编辑" aria-label="编辑"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
+        <button class="icon remove" title="删除" aria-label="删除"><svg aria-hidden="true"><use href="#trash"/></svg></button>
+      </td>
+    </tr>
+  </template>
+
+  <dialog aria-labelledby="title">
+    <form id="editor" autocomplete="off">
+      <div class="dialog-heading">
+        <h2 id="title"></h2>
+        <button type="button" class="icon" id="close-dialog" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <p id="warning" hidden></p>
+      <fieldset>
+        <label>
+          <span id="word-label">词条</span>
+          <input id="word" required spellcheck="false">
+        </label>
+        <p id="duplicate" hidden>词条已存在。<button type="button" class="link" id="edit-existing">编辑已有词条</button></p>
+        <label>
+          <span id="code-label">拼音</span>
+          <input id="code" required spellcheck="false" autocapitalize="off">
+        </label>
+        <div class="details">
+          <label class="weight">
+            权重
+            <input id="weight" type="number" value="999" min="1" required>
+          </label>
+          <label>
+            分类
+            <select required id="entry-category"><option value="">请选择分类</option></select>
+          </label>
+        </div>
+      </fieldset>
+      <p id="error" role="alert" hidden></p>
+      <footer>
+        <button type="button" id="cancel">取消</button>
+        <button type="submit" id="submit" class="primary">保存</button>
+      </footer>
+    </form>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

@@ -26,6 +26,9 @@ go.sum
 # env file
 .env
 
+# Local dictionary data
+dict.db
+
 # build
 /build
 
